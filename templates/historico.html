@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Histórico - Monitor PS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1e293b;
+      padding: 1.5rem;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .topbar h1 { font-size: 1.7rem; font-weight: 700; color: #0f3b5e; }
+    .topbar p { font-size: 0.85rem; color: #475569; margin-top: 0.2rem; }
+    .voltar-btn {
+      background: #0f3b5e;
+      color: white;
+      text-decoration: none;
+      padding: 0.6rem 1.4rem;
+      border-radius: 2rem;
+      font-weight: 600;
+    }
+    .filters-bar {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      background: white;
+      border-radius: 1rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .filter-group {
+      flex: 1;
+      min-width: 150px;
+    }
+    .filter-group label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 0.25rem;
+    }
+    .filter-group input, .filter-group select {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      font-size: 0.85rem;
+    }
+    .stats {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 1rem;
+      padding: 0.75rem 1.5rem;
+      text-align: center;
+      min-width: 100px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .stat-card span { font-size: 1.5rem; font-weight: 800; display: block; }
+    .stat-card small { font-size: 0.7rem; color: #64748b; }
+    .panel {
+      background: white;
+      border-radius: 1.2rem;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+    }
+    .tabela-wrapper { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      min-width: 900px;
+    }
+    th {
+      background: #f8fafc;
+      padding: 0.9rem 0.8rem;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 2px solid #e2e8f0;
+      cursor: pointer;
+    }
+    th:hover { background: #e2e8f0; }
+    td {
+      padding: 0.8rem 0.8rem;
+      border-bottom: 1px solid #edf2f7;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 30px;
+      font-size: 0.65rem;
+      font-weight: 700;
+    }
+    .badge-ok { background: #2e7d32; color: white; }
+    .badge-warn { background: #ed6c02; color: white; }
+    .badge-danger { background: #d32f2f; color: white; }
+    .badge-neutral { background: #6c757d; color: white; }
+    .badge-info { background: #0284c7; color: white; }
+    .export-btn {
+      background: #2e7d32;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .pagination {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 1rem;
+    }
+    .pagination button {
+      padding: 0.3rem 0.8rem;
+      border: 1px solid #cbd5e1;
+      background: white;
+      border-radius: 0.5rem;
+      cursor: pointer;
+    }
+    .pagination button.active {
+      background: #0f3b5e;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <h1>📊 Histórico de Atendimentos</h1>
+    <p>Pacientes finalizados - Últimos 30 dias</p>
+  </div>
+  <a href="/" class="voltar-btn">← Voltar ao Dashboard</a>
+</header>
+
+<div class="filters-bar">
+  <div class="filter-group">
+    <label>🔍 Buscar</label>
+    <input type="text" id="busca" placeholder="Paciente, médico...">
+  </div>
+  <div class="filter-group">
+    <label>📅 Data início</label>
+    <input type="date" id="dataInicio">
+  </div>
+  <div class="filter-group">
+    <label>📅 Data fim</label>
+    <input type="date" id="dataFim">
+  </div>
+  <div class="filter-group">
+    <label>🏥 Status</label>
+    <select id="filtroStatus">
+      <option value="">Todos</option>
+      <option value="EXAMES_OK_AGUARDANDO_DESFECHO">✅ Desfecho</option>
+      <option value="LAB_OK_SEM_IMAGEM">📋 Lab OK</option>
+      <option value="IMAGEM_OK_SEM_LAB">🖼️ Imagem OK</option>
+      <option value="AGUARDANDO_EXAME">⏳ Pendente</option>
+      <option value="SEM_EXAMES_SOLICITADOS">📭 Sem exames</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>&nbsp;</label>
+    <button class="export-btn" onclick="exportarCSV()">📎 Exportar CSV</button>
+  </div>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<section class="panel">
+  <div class="tabela-wrapper">
+    <table id="tabela">
+      <thead>
+        <tr>
+          <th onclick="ordenarPor('paciente_iniciais')">Paciente 🔽</th>
+          <th onclick="ordenarPor('nome_encontrado')">Nome encontrado</th>
+          <th onclick="ordenarPor('entrada_ps')">Entrada 🔽</th>
+          <th onclick="ordenarPor('saiu_painel_em')">Saída 🔽</th>
+          <th onclick="ordenarPor('tempo_total_ps_min')">Tempo PS ⏱️</th>
+          <th onclick="ordenarPor('tempo_apos_exames_ok_min')">Após exames OK</th>
+          <th onclick="ordenarPor('status_final')">Status</th>
+          <th>Detalhes</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="8" style="text-align:center;">Carregando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</section>
+
+<script>
+let dadosCompletos = [];
+let dadosFiltrados = [];
+let paginaAtual = 1;
+let itensPorPagina = 20;
+let ordemColuna = 'entrada_ps';
+let ordemDirecao = 'desc';
+
+function formatarData(dataStr) {
+  if (!dataStr) return '-';
+  try {
+    let d = new Date(dataStr);
+    return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  } catch(e) { return dataStr; }
+}
+
+function formatarTempo(minutos) {
+  if (minutos === null || minutos === undefined) return '-';
+  let horas = Math.floor(minutos / 60);
+  let mins = minutos % 60;
+  return `${horas}h ${mins}min`;
+}
+
+function badgeStatus(status) {
+  const s = status || '';
+  let cls = 'badge-neutral';
+  if (s.includes('DESFECHO')) cls = 'badge-ok';
+  else if (s.includes('OK')) cls = 'badge-ok';
+  else if (s.includes('PENDENTE') || s.includes('AGUARDANDO')) cls = 'badge-warn';
+  else if (s.includes('SEM')) cls = 'badge-info';
+  return `<span class="badge ${cls}">${s.replace(/_/g, ' ')}</span>`;
+}
+
+function atualizarStats() {
+  const total = dadosFiltrados.length;
+  const mediaTempo = dadosFiltrados.reduce((acc, a) => acc + (a.tempo_total_ps_min || 0), 0) / (total || 1);
+  const okCount = dadosFiltrados.filter(a => a.status_final?.includes('DESFECHO') || a.status_final?.includes('OK')).length;
+  
+  document.getElementById('stats').innerHTML = `
+    <div class="stat-card"><span>${total}</span><small>Total pacientes</small></div>
+    <div class="stat-card"><span>${Math.round(mediaTempo)}min</span><small>Tempo médio</small></div>
+    <div class="stat-card"><span>${okCount}</span><small>Alta autorizada</small></div>
+  `;
+}
+
+function ordenarPor(coluna) {
+  if (ordemColuna === coluna) {
+    ordemDirecao = ordemDirecao === 'asc' ? 'desc' : 'asc';
+  } else {
+    ordemColuna = coluna;
+    ordemDirecao = 'asc';
+  }
+  aplicarFiltros();
+}
+
+function aplicarFiltros() {
+  const busca = document.getElementById('busca')?.value.toLowerCase() || '';
+  const dataInicio = document.getElementById('dataInicio')?.value;
+  const dataFim = document.getElementById('dataFim')?.value;
+  const statusFiltro = document.getElementById('filtroStatus')?.value;
+  
+  dadosFiltrados = dadosCompletos.filter(a => {
+    if (busca) {
+      const texto = `${a.paciente_iniciais} ${a.paciente_nome_lab || ''} ${a.paciente_nome_imagem || ''} ${a.medico || ''}`.toLowerCase();
+      if (!texto.includes(busca)) return false;
+    }
+    if (dataInicio && a.entrada_ps_dt) {
+      let dataEntrada = new Date(a.entrada_ps_dt);
+      if (dataEntrada < new Date(dataInicio)) return false;
+    }
+    if (dataFim && a.entrada_ps_dt) {
+      let dataEntrada = new Date(a.entrada_ps_dt);
+      if (dataEntrada > new Date(dataFim)) return false;
+    }
+    if (statusFiltro && a.status_final !== statusFiltro) return false;
+    return true;
+  });
+  
+  // Ordenar
+  dadosFiltrados.sort((a, b) => {
+    let valA = a[ordemColuna] || '';
+    let valB = b[ordemColuna] || '';
+    if (ordemColuna === 'tempo_total_ps_min' || ordemColuna === 'tempo_apos_exames_ok_min') {
+      valA = a[ordemColuna] || 0;
+      valB = b[ordemColuna] || 0;
+      return ordemDirecao === 'asc' ? valA - valB : valB - valA;
+    }
+    valA = String(valA).toLowerCase();
+    valB = String(valB).toLowerCase();
+    if (ordemDirecao === 'asc') return valA.localeCompare(valB);
+    return valB.localeCompare(valA);
+  });
+  
+  paginaAtual = 1;
+  atualizarStats();
+  renderizarTabela();
+}
+
+function renderizarTabela() {
+  const start = (paginaAtual - 1) * itensPorPagina;
+  const end = start + itensPorPagina;
+  const paginaDados = dadosFiltrados.slice(start, end);
+  
+  const tbody = document.getElementById('tbody');
+  if (!paginaDados.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Nenhum paciente encontrado</td></tr>';
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+  
+  tbody.innerHTML = paginaDados.map(a => `
+    <tr>
+      <td><strong>${a.paciente_iniciais || '-'}</strong></td>
+      <td>${a.paciente_nome_lab || a.paciente_nome_imagem || '-'}</td>
+      <td>${a.entrada_ps || '-'}</td>
+      <td>${formatarData(a.saiu_painel_em)}</td>
+      <td>${formatarTempo(a.tempo_total_ps_min)}</td>
+      <td>${formatarTempo(a.tempo_apos_exames_ok_min)}</td>
+      <td>${badgeStatus(a.status_final)}</td>
+      <td><button class="btn-ver-exames" onclick="verDetalhes(${a.id})" style="background:#0f3b5e;color:white;border:none;padding:0.2rem 0.6rem;border-radius:0.5rem;cursor:pointer;">Detalhes</button></td>
+    </tr>
+  `).join('');
+  
+  // Paginação
+  const totalPaginas = Math.ceil(dadosFiltrados.length / itensPorPagina);
+  let pagHtml = '';
+  for (let i = 1; i <= Math.min(totalPaginas, 10); i++) {
+    pagHtml += `<button class="${i === paginaAtual ? 'active' : ''}" onclick="irPagina(${i})">${i}</button>`;
+  }
+  document.getElementById('pagination').innerHTML = pagHtml;
+}
+
+function irPagina(pagina) {
+  paginaAtual = pagina;
+  renderizarTabela();
+}
+
+function exportarCSV() {
+  let csv = "Paciente,Nome,Entrada,Saída,Tempo PS (min),Após exames OK (min),Status\n";
+  dadosFiltrados.forEach(a => {
+    csv += `"${a.paciente_iniciais || ''}","${a.paciente_nome_lab || a.paciente_nome_imagem || ''}","${a.entrada_ps || ''}","${a.saiu_painel_em || ''}","${a.tempo_total_ps_min || ''}","${a.tempo_apos_exames_ok_min || ''}","${a.status_final || ''}"\n`;
+  });
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `historico_${new Date().toISOString().slice(0,19)}.csv`;
+  link.click();
+}
+
+async function verDetalhes(id) {
+  const modal = document.getElementById('modal');
+  const modalBody = document.getElementById('modal-body');
+  if (!modal) return;
+  modal.style.display = 'block';
+  modalBody.innerHTML = '<div style="text-align:center;padding:2rem;">Carregando...</div>';
+  
+  try {
+    const r = await fetch(`/api/atendimentos/${id}/detalhes`);
+    if (!r.ok) throw new Error('Erro');
+    const d = await r.json();
+    
+    let html = `<div style="background:#f0fdf4;padding:1rem;border-radius:0.5rem;margin-bottom:1rem;">
+      <strong>👤 ${d.paciente_iniciais}</strong><br>
+      📅 Entrada: ${d.entrada_ps}<br>
+      👨‍⚕️ Médico: ${d.medico || '-'}
+    </div>`;
+    
+    html += `<div class="tab-buttons" style="display:flex;gap:0.5rem;margin-bottom:1rem;">
+      <button class="tab-btn active" onclick="showTab('lab')">🧪 Lab (${d.exames_lab?.length || 0})</button>
+      <button class="tab-btn" onclick="showTab('img')">🖼️ Imagem (${d.exames_img?.exames?.length || 0})</button>
+    </div>`;
+    
+    html += `<div id="tab-lab" class="tab-content" style="display:block;">`;
+    if (d.exames_lab?.length) {
+      for (const e of d.exames_lab.slice(0,10)) {
+        html += `<div style="padding:0.5rem;border-bottom:1px solid #e2e8f0;">
+          <strong>${e.exame || e.nome}</strong><br>
+          <small>Status: ${e.status || 'PENDENTE'}</small>
+        </div>`;
+      }
+    } else html += '<p>Nenhum exame laboratorial</p>';
+    html += `</div><div id="tab-img" class="tab-content" style="display:none;">`;
+    if (d.exames_img?.exames?.length) {
+      for (const e of d.exames_img.exames.slice(0,10)) {
+        html += `<div style="padding:0.5rem;border-bottom:1px solid #e2e8f0;">
+          <strong>${e.procedimento_raw || e.procedimento}</strong><br>
+          <small>Status: ${e.status === 'IMAGEM_LAUDO_LIBERADO' ? 'LIBERADO' : 'AGUARDANDO'}</small>
+        </div>`;
+      }
+    } else html += '<p>Nenhum exame de imagem</p>';
+    html += `</div>`;
+    
+    modalBody.innerHTML = html;
+  } catch(e) { modalBody.innerHTML = '<div style="color:red;padding:2rem;">Erro ao carregar</div>'; }
+}
+
+function showTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).style.display = 'block';
+  event.target.classList.add('active');
+}
+
+async function carregar() {
+  try {
+    const resposta = await fetch('/api/atendimentos/historico');
+    dadosCompletos = await resposta.json();
+    document.getElementById('dataInicio').value = new Date(Date.now() - 30*24*60*60*1000).toISOString().slice(0,10);
+    document.getElementById('dataFim').value = new Date().toISOString().slice(0,10);
+    aplicarFiltros();
+  } catch(e) { console.error(e); }
+}
+
+document.getElementById('busca')?.addEventListener('input', () => aplicarFiltros());
+document.getElementById('dataInicio')?.addEventListener('change', () => aplicarFiltros());
+document.getElementById('dataFim')?.addEventListener('change', () => aplicarFiltros());
+document.getElementById('filtroStatus')?.addEventListener('change', () => aplicarFiltros());
+
+carregar();
+
+// Modal functions
+function fecharModal() { document.getElementById('modal')?.style.setProperty('display', 'none'); }
+window.verDetalhes = verDetalhes;
+window.fecharModal = fecharModal;
+window.showTab = showTab;
+</script>
+
+<!-- Modal -->
+<div id="modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;">
+  <div style="background:white;margin:10% auto;width:90%;max-width:600px;border-radius:1rem;overflow:auto;max-height:80vh;">
+    <div style="padding:1rem;background:#0f3b5e;color:white;display:flex;justify-content:space-between;">
+      <h3>Detalhes dos Exames</h3>
+      <span onclick="fecharModal()" style="cursor:pointer;font-size:1.5rem;">&times;</span>
+    </div>
+    <div id="modal-body" style="padding:1rem;"></div>
+  </div>
+</div>
+
+</body>
+</html>

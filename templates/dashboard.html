@@ -1,0 +1,885 @@
+﻿<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor Inteligente PS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1e293b;
+      padding: 1.5rem;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .logo-area h1 { font-size: 1.7rem; font-weight: 700; color: #0f3b5e; }
+    .logo-area p { font-size: 0.85rem; color: #475569; margin-top: 0.2rem; }
+    .topbar-actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    .search-input {
+      padding: 0.6rem 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 2rem;
+      width: 250px;
+      font-size: 0.85rem;
+    }
+    .btn-atualizar {
+      background: #0f3b5e;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.4rem;
+      border-radius: 2rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-atualizar:disabled { opacity: 0.6; cursor: not-allowed; }
+    .cards {
+      display: flex;
+      gap: 1.2rem;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+    }
+    .card {
+      background: white;
+      border-radius: 1.2rem;
+      padding: 1rem 1.8rem;
+      min-width: 140px;
+      text-align: center;
+      border-left: 6px solid #cbd5e1;
+    }
+    .card span { font-size: 2.2rem; font-weight: 800; display: block; }
+    .card:first-child { border-left-color: #1976d2; background: #eff6ff; }
+    .card.ok { border-left-color: #2e7d32; background: #f0fdf4; }
+    .card.warn { border-left-color: #ed6c02; background: #fff7ed; }
+    .panel {
+      background: white;
+      border-radius: 1.2rem;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.2rem 1.5rem 0.5rem;
+      flex-wrap: wrap;
+    }
+    .tabela-wrapper { overflow-x: auto; padding: 0 0 0.5rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 900px;
+    }
+    th {
+      background: #f8fafc;
+      padding: 0.9rem 0.8rem;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    td {
+      padding: 0.8rem 0.8rem;
+      border-bottom: 1px solid #edf2f7;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.8rem;
+      border-radius: 30px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .badge-ok { background: #2e7d32; color: white; }
+    .badge-warn { background: #ed6c02; color: white; }
+    .badge-danger { background: #d32f2f; color: white; }
+    .badge-neutral { background: #6c757d; color: white; }
+    .badge-info { background: #0284c7; color: white; }
+    .pisca-ok {
+      animation: pulse-green 1.2s infinite;
+      background-color: #e8f5e9;
+    }
+    @keyframes pulse-green {
+      0% { background-color: #e8f5e9; }
+      50% { background-color: #c8e6c9; }
+      100% { background-color: #e8f5e9; }
+    }
+    .loading, .error { text-align: center; padding: 2rem; }
+    .error { color: #d32f2f; }
+    .btn-ver-exames {
+      background: linear-gradient(135deg, #0f3b5e, #1e6f5c);
+      color: white;
+      border: none;
+      padding: 0.3rem 0.8rem;
+      border-radius: 1rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .btn-ver-exames:hover {
+      transform: scale(1.02);
+    }
+    /* Estilo para o tempo de permanência */
+    .tempo-permanencia {
+      font-weight: 700;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.9rem;
+      background: #f1f5f9;
+      padding: 0.2rem 0.5rem;
+      border-radius: 1rem;
+      display: inline-block;
+      text-align: center;
+      min-width: 80px;
+    }
+    .tempo-permanencia.alto {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .tempo-permanencia.medio {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+    /* Protocolo Dor Torácica */
+    .protocolo-dor {
+      background: #dc2626;
+      color: white;
+      padding: 0.2rem 0.5rem;
+      border-radius: 1rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: inline-block;
+    }
+    .protocolo-avc {
+      background: #7c3aed;
+      color: white;
+      padding: 0.2rem 0.5rem;
+      border-radius: 1rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: inline-block;
+    }
+    .protocolo-sepse {
+      background: #ea580c;
+      color: white;
+      padding: 0.2rem 0.5rem;
+      border-radius: 1rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: inline-block;
+    }
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.5);
+      backdrop-filter: blur(5px);
+    }
+    .modal-content {
+      background-color: white;
+      margin: 5% auto;
+      padding: 0;
+      border-radius: 1rem;
+      width: 90%;
+      max-width: 900px;
+      max-height: 85vh;
+      overflow: auto;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      animation: slideDown 0.3s ease;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-50px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-header {
+      padding: 1rem 1.5rem;
+      background: linear-gradient(135deg, #0f3b5e, #1e6f5c);
+      color: white;
+      border-radius: 1rem 1rem 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+    }
+    .modal-header h3 { margin: 0; }
+    .close {
+      font-size: 1.8rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .close:hover { transform: scale(1.2); }
+    .modal-body { padding: 1.5rem; }
+    .paciente-info {
+      background: #f0fdf4;
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .exame-card {
+      background: #f8fafc;
+      border-radius: 0.5rem;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+      border-left: 4px solid #cbd5e1;
+    }
+    .exame-card.liberado { border-left-color: #2e7d32; background: #f0fdf4; }
+    .exame-card.pendente { border-left-color: #ed6c02; background: #fff7ed; }
+    .exame-card.processando { border-left-color: #0284c7; background: #f0f9ff; }
+    .exame-nome { font-weight: 600; font-size: 0.9rem; }
+    .exame-status-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 1rem;
+      font-size: 0.65rem;
+      font-weight: 600;
+    }
+    .status-liberado { background: #2e7d32; color: white; }
+    .status-pendente { background: #ed6c02; color: white; }
+    .status-processando { background: #0284c7; color: white; }
+    .exame-detalhes {
+      font-size: 0.7rem;
+      color: #475569;
+      margin-top: 0.25rem;
+    }
+    .tab-buttons {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      color: #64748b;
+      border-radius: 0.5rem;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: #0f3b5e;
+      color: white;
+    }
+    .tab-btn:hover:not(.active) {
+      background: #e2e8f0;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .data-destaque {
+      background: linear-gradient(135deg, #0f3b5e, #1e6f5c);
+      color: white;
+      padding: 0.9rem 1.4rem;
+      border-radius: 1rem;
+      font-weight: 800;
+      font-size: 1.05rem;
+      box-shadow: 0 8px 20px rgba(15,59,94,0.25);
+      text-align: center;
+      min-width: 260px;
+    }
+    .data-destaque small {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 500;
+      opacity: 0.9;
+      margin-top: 0.15rem;
+    }
+      @media (max-width: 768px) {
+      body {
+        padding: 0.7rem;
+        background: #eef2f7;
+      }
+
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.8rem;
+        margin-bottom: 1rem;
+      }
+
+      .logo-area h1 {
+        font-size: 1.25rem;
+        text-align: center;
+      }
+
+      .logo-area p {
+        text-align: center;
+        font-size: 0.75rem;
+      }
+
+      .topbar-actions {
+        flex-direction: column;
+        width: 100%;
+        gap: 0.6rem;
+      }
+
+      .data-destaque {
+        width: 100%;
+        min-width: unset;
+        font-size: 0.9rem;
+        padding: 0.75rem;
+      }
+
+      .search-input {
+        width: 100%;
+      }
+
+      .btn-atualizar {
+        width: 100%;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+      }
+
+      .card {
+        min-width: unset;
+        padding: 0.7rem 0.4rem;
+        border-radius: 0.8rem;
+      }
+
+      .card span {
+        font-size: 1.5rem;
+      }
+
+      .card small {
+        font-size: 0.65rem;
+      }
+
+      .panel {
+        background: transparent;
+        box-shadow: none;
+        border-radius: 0;
+      }
+
+      .panel-header {
+        padding: 0.5rem 0;
+      }
+
+      .panel-header h2 {
+        font-size: 1rem;
+      }
+
+      .tabela-wrapper {
+        overflow: visible;
+        padding: 0;
+      }
+
+      table,
+      thead,
+      tbody,
+      th,
+      td,
+      tr {
+        display: block;
+      }
+
+      table {
+        min-width: unset;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tbody tr {
+        background: white;
+        margin-bottom: 0.9rem;
+        border-radius: 1rem;
+        padding: 0.8rem;
+        box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        border-left: 6px solid #0f3b5e;
+      }
+
+      tbody td {
+        border-bottom: none;
+        padding: 0.35rem 0;
+        display: flex;
+        justify-content: space-between;
+        gap: 0.8rem;
+        font-size: 0.8rem;
+      }
+
+      tbody td::before {
+        font-weight: 800;
+        color: #475569;
+        min-width: 110px;
+      }
+
+      tbody td:nth-child(1)::before { content: "Paciente"; }
+      tbody td:nth-child(2)::before { content: "Nome"; }
+      tbody td:nth-child(3)::before { content: "Box"; }
+      tbody td:nth-child(4)::before { content: "Entrada"; }
+      tbody td:nth-child(5)::before { content: "Tempo PS"; }
+      tbody td:nth-child(6)::before { content: "Médico"; }
+      tbody td:nth-child(7)::before { content: "Protocolo"; }
+      tbody td:nth-child(8)::before { content: "Laboratório"; }
+      tbody td:nth-child(9)::before { content: "Imagem"; }
+      tbody td:nth-child(10)::before { content: "Status"; }
+      tbody td:nth-child(11)::before { content: "Ações"; }
+
+      .badge {
+        font-size: 0.65rem;
+        text-align: center;
+      }
+
+      .tempo-permanencia {
+        font-size: 0.75rem;
+        min-width: 70px;
+      }
+
+      .btn-ver-exames {
+        width: 100%;
+        padding: 0.55rem;
+        font-size: 0.75rem;
+        border-radius: 0.8rem;
+      }
+
+      .modal-content {
+        width: 96%;
+        margin: 3% auto;
+        max-height: 92vh;
+      }
+
+      .modal-header {
+        padding: 0.8rem 1rem;
+      }
+
+      .modal-header h3 {
+        font-size: 0.95rem;
+      }
+
+      .modal-body {
+        padding: 1rem;
+      }
+
+      .tab-buttons {
+        flex-direction: column;
+      }
+
+      .tab-btn {
+        width: 100%;
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo-area">
+    <h1>🏥 Monitor Inteligente PS</h1>
+    <p>Painel PS | Hemolabor | Clinux</p>
+  </div>
+  <div class="topbar-actions"><div id="dataTopo" class="data-destaque">--/--/----<small>Atualizando...</small></div>
+    <input type="text" id="busca" placeholder="🔍 Buscar paciente, médico, box..." class="search-input">
+    <button class="btn-atualizar" onclick="rodarPainel()">⟳ Atualizar agora</button>
+  </div>
+</header>
+
+<section class="cards">
+  <div class="card"><span id="ativos">0</span><small>Ativos no PS</small></div>
+  <div class="card ok"><span id="ok">0</span><small>Exames OK</small></div>
+  <div class="card warn"><span id="pendentes">0</span><small>Aguardando</small></div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>📋 Pacientes no Painel PS</h2>
+    <div class="panel-stats" id="totalExibindo">0 pacientes</div>
+  </div>
+  <div class="tabela-wrapper">
+    <table id="tabela-pacientes">
+      <thead>
+        <tr>
+          <th>Paciente</th><th>Nome encontrado</th><th>Box</th><th>Entrada</th>
+          <th>Tempo PS</th><th>Médico</th><th>Protocolo</th><th>Laboratório</th><th>Imagem</th><th>Status</th><th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="11" class="loading">Carregando dados......</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div id="modal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header"><h3 id="modal-title">Detalhes dos Exames</h3><span class="close" onclick="fecharModal()">&times;</span></div>
+    <div class="modal-body" id="modal-body"><div class="loading">Carregando...</div></div>
+  </div>
+</div>
+
+<script>
+let dadosGlobais = [];
+let intervaloCarregar = null;
+
+function log(msg) { console.log(`[Monitor] ${msg}`); }
+
+function atualizarDataTopo() {
+  const el = document.getElementById('dataTopo');
+  if (!el) return;
+
+  const agora = new Date();
+  const data = agora.toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+
+  const hora = agora.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+
+  el.innerHTML = `📅 ${data}<small>Última atualização: ${hora}</small>`;
+}
+
+function minutosNoPs(entrada) {
+  if (!entrada) return 0;
+  const p = String(entrada).match(/(\d{2}):(\d{2})/);
+  if (!p) return 0;
+
+  const agora = new Date();
+  const entradaDt = new Date();
+  entradaDt.setHours(parseInt(p[1]), parseInt(p[2]), 0, 0);
+
+  if (entradaDt > agora) entradaDt.setDate(entradaDt.getDate() - 1);
+
+  return Math.max(0, Math.floor((agora - entradaDt) / 60000));
+}
+
+function badge(status) {
+  const s = status || '-';
+  const upper = s.toUpperCase();
+  let cls = 'badge-neutral';
+  if (upper.includes('PARCIALMENTE')) cls = 'badge-info';
+  else if (upper.includes('LIBERADO') || upper.includes('EXAMES_OK') || upper.includes('TUDO_LIBERADO')) cls = 'badge-ok';
+  else if (upper.includes('PENDENTE') || upper.includes('AGUARDANDO') || upper.includes('NAO_CONSULTADO')) cls = 'badge-warn';
+  else if (upper.includes('CRITICO')) cls = 'badge-danger';
+  const texto = s.replace(/_/g, ' ');
+  return `<span class="badge ${cls}">${texto}</span>`;
+}
+
+function calcularTempoComCss(entrada) {
+  if (!entrada) return '<span class="tempo-permanencia">-</span>';
+  const p = entrada.match(/(\d{2}):(\d{2})/);
+  if (!p) return '<span class="tempo-permanencia">-</span>';
+  const agora = new Date();
+  const entradaDt = new Date();
+  entradaDt.setHours(parseInt(p[1]), parseInt(p[2]), 0, 0);
+  if (entradaDt > agora) entradaDt.setDate(entradaDt.getDate() - 1);
+  const diff = Math.floor((agora - entradaDt) / 60000);
+  const horas = Math.floor(diff / 60);
+  const minutos = diff % 60;
+  
+  let classe = '';
+  if (horas >= 12) classe = 'alto';
+  else if (horas >= 6) classe = 'medio';
+  
+  return `<span class="tempo-permanencia ${classe}">${String(horas).padStart(2,'0')}h ${String(minutos).padStart(2,'0')}min</span>`;
+}
+
+function statusTexto(a) {
+  const s = a.status_final || 'ATIVO';
+  const map = {
+    'EXAMES_OK_AGUARDANDO_DESFECHO': '✅ Aguardando desfecho',
+    'LAB_OK_SEM_IMAGEM': '📋 Lab OK',
+    'IMAGEM_OK_SEM_LAB': '🖼️ Imagem OK',
+    'AGUARDANDO_EXAME': '⏳ Aguardando exame',
+    'SEM_EXAMES_SOLICITADOS': '📭 Sem exames',
+    'EM_ANALISE': '🔍 Em análise',
+    'ATIVO': '🟢 Ativo'
+  };
+  return map[s] || s;
+}
+
+function getClasseLinha(a) {
+  const f = a.status_final;
+  if (f === 'EXAMES_OK_AGUARDANDO_DESFECHO' || f === 'LAB_OK_SEM_IMAGEM' || f === 'IMAGEM_OK_SEM_LAB')
+    return 'pisca-ok';
+  return '';
+}
+
+function getProtocoloDisplay(protocolo, medico) {
+  const texto = `${protocolo || ''} ${medico || ''}`.toUpperCase();
+  
+  // ECG não é exibido como protocolo
+  if (texto.includes('ECG')) return '';
+  
+  if (texto.includes('DOR TORACICA') || texto.includes('DOR TORÁCICA')) 
+    return '<span class="protocolo-dor">🚨 DOR TORÁCICA</span>';
+  if (texto.includes('AVC')) 
+    return '<span class="protocolo-avc">⚠️ AVC</span>';
+  if (texto.includes('SEPSE') || texto.includes('SEPSI')) 
+    return '<span class="protocolo-sepse">🦠 SEPSE</span>';
+  
+  return protocolo || '-';
+}
+
+async function verDetalhes(id, nome) {
+  const modal = document.getElementById('modal');
+  const modalBody = document.getElementById('modal-body');
+  document.getElementById('modal-title').innerText = `📋 ${nome} - Detalhes dos Exames`;
+  modalBody.innerHTML = '<div class="loading">🔍 Buscando exames...</div>';
+  modal.style.display = 'block';
+  
+  try {
+    const r = await fetch(`/api/atendimentos/${id}/detalhes`);
+    if (!r.ok) throw new Error('Erro ao buscar detalhes');
+    const d = await r.json();
+    
+    let html = `
+      <div class="paciente-info">
+        <strong>👤 ${d.paciente_iniciais}</strong><br>
+        <small>📅 Entrada: ${d.entrada_ps} | 📍 ${d.local}</small><br>
+        <small>👨‍⚕️ Médico: ${d.medico || '-'}</small>
+      </div>
+      <div class="tab-buttons">
+        <button class="tab-btn active" onclick="showTab('lab')">🧪 Laboratório (${d.exames_lab?.length || 0})</button>
+        <button class="tab-btn" onclick="showTab('img')">🖼️ Imagem (${d.exames_img?.exames?.length || 0})</button>
+        <button class="tab-btn" onclick="showTab('info')">ℹ️ Informações</button>
+      </div>
+      <div id="tab-lab" class="tab-content active">
+    `;
+    
+    if (d.exames_lab && d.exames_lab.length) {
+      for (const e of d.exames_lab) {
+        let cls = 'pendente', txt = e.status || 'PENDENTE';
+        if (e.status === 'LIBERADO') { cls = 'liberado'; txt = '✅ LIBERADO'; }
+        else if (e.status === 'PROCESSANDO') { cls = 'processando'; txt = '⏳ PROCESSANDO'; }
+        html += `
+          <div class="exame-card ${cls}">
+            <div class="exame-nome">🧪 ${e.exame || e.nome || 'Exame'}</div>
+            <span class="exame-status-badge status-${cls}">${txt}</span>
+            <div class="exame-detalhes">${e.dt_prescricao ? '📅 ' + e.dt_prescricao : ''}</div>
+          </div>
+        `;
+      }
+    } else {
+      html += '<p>📭 Nenhum exame laboratorial encontrado</p>';
+    }
+    html += `</div><div id="tab-img" class="tab-content">`;
+    
+    const imgExames = d.exames_img?.exames || [];
+    if (imgExames.length) {
+      for (const e of imgExames) {
+        let cls = 'pendente', txt = '⏳ AGUARDANDO LAUDO';
+        if (e.status === 'IMAGEM_LAUDO_LIBERADO') { cls = 'liberado'; txt = '✅ LAUDO LIBERADO'; }
+        else if (e.status === 'IMAGEM_AGUARDANDO_LAUDO') { cls = 'processando'; txt = '⏳ AGUARDANDO LAUDO'; }
+        const nomeExame =
+    e.procedimento_raw ||
+    e.nome ||
+    e.procedimento ||
+    e.exame ||
+    (e.protocolo ? `Exame - ${e.protocolo}` : 'Exame de imagem');
+        html += `
+          <div class="exame-card ${cls}">
+            <div class="exame-nome">🖼️ ${nomeExame}</div>
+            <span class="exame-status-badge status-${cls}">${txt}</span>
+            <div class="exame-detalhes">
+              📋 Protocolo: ${e.protocolo || '-'}<br>
+              📅 Data: ${e.data || '-'}
+            </div>
+          </div>
+        `;
+      }
+    } else {
+      html += '<p>📭 Nenhum exame de imagem encontrado</p>';
+    }
+    
+    html += `</div><div id="tab-info" class="tab-content">
+      <div class="exame-card">
+        <strong>📊 Resumo</strong><br>
+        Laboratório: ${d.status_laboratorio || 'N/A'}<br>
+        Imagem: ${d.status_imagem || 'N/A'}<br>
+        ${d.atendimento_hemo ? '🏥 Atendimento: ' + d.atendimento_hemo + '<br>' : ''}
+        ${d.protocolo_clinux ? '🖥️ Protocolo Clinux: ' + d.protocolo_clinux : ''}
+      </div>
+    </div>`;
+    
+    modalBody.innerHTML = html;
+  } catch(e) {
+    modalBody.innerHTML = `<div class="error">❌ Erro ao carregar detalhes: ${e.message}</div>`;
+  }
+}
+
+function showTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tabName}`).classList.add('active');
+  if (event && event.target) event.target.classList.add('active');
+}
+
+function fecharModal() { document.getElementById('modal').style.display = 'none'; }
+window.onclick = e => { if (e.target === document.getElementById('modal')) fecharModal(); };
+
+function atualizarCards(dados) {
+  document.getElementById('ativos').innerText = dados.length;
+  const ok = dados.filter(a => ['EXAMES_OK_AGUARDANDO_DESFECHO','LAB_OK_SEM_IMAGEM','IMAGEM_OK_SEM_LAB'].includes(a.status_final)).length;
+  const pend = dados.filter(a => a.status_final === 'AGUARDANDO_EXAME').length;
+  document.getElementById('ok').innerText = ok;
+  document.getElementById('pendentes').innerText = pend;
+}
+
+function renderizarTabela(dados) {
+  const tbody = document.getElementById('tbody');
+  if (!tbody) return;
+  if (!dados.length) { tbody.innerHTML = '<tr><td colspan="11" class="loading">Nenhum paciente encontrado</td></tr>'; return; }
+  
+  const busca = (document.getElementById('busca')?.value || '').toUpperCase();
+  let filtrados = busca
+    ? dados.filter(a =>
+        (a.paciente_iniciais || '').toUpperCase().includes(busca) ||
+        (a.paciente_nome_lab || '').toUpperCase().includes(busca) ||
+        (a.paciente_nome_imagem || '').toUpperCase().includes(busca) ||
+        (a.medico || '').toUpperCase().includes(busca) ||
+        (a.local || '').toUpperCase().includes(busca)
+      )
+    : dados;
+
+  filtrados = [...filtrados].sort((a, b) => minutosNoPs(b.entrada_ps) - minutosNoPs(a.entrada_ps));
+  document.getElementById('totalExibindo').innerText = `${filtrados.length} pacientes`;
+  
+  tbody.innerHTML = filtrados.map(a => {
+    const nomeEncontrado = a.paciente_nome_lab || a.paciente_nome_imagem || '-';
+    const protocoloDisplay = getProtocoloDisplay(a.protocolo, a.medico);
+    
+    return `
+      <tr class="${getClasseLinha(a)}">
+        <td><strong>${a.paciente_iniciais || '-'}</strong></td>
+        <td>${nomeEncontrado}</td>
+        <td>${a.local || '-'}</td>
+        <td>${a.entrada_ps || '-'}</td>
+        <td>${calcularTempoComCss(a.entrada_ps)}</td>
+        <td>${a.medico || '-'}</td>
+        <td>${protocoloDisplay}</td>
+        <td>${badge(a.status_laboratorio)}</td>
+        <td>${badge(a.status_imagem)}</td>
+        <td>${badge(statusTexto(a))}</td>
+        <td><button class="btn-ver-exames" onclick="verDetalhes(${a.id}, '${a.paciente_iniciais?.replace(/'/g, "\\'")}')">🔍 Ver exames</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function enriquecerComDetalhesImagem(dados) {
+  const atualizados = [];
+
+  for (const a of dados) {
+    try {
+      const r = await fetch(`/api/atendimentos/${a.id}/detalhes`);
+      if (!r.ok) {
+        atualizados.push(a);
+        continue;
+      }
+
+      const d = await r.json();
+      const exames = d.exames_img?.exames || [];
+
+      if (exames.length > 0) {
+        const temLiberado = exames.some(e => String(e.status || '').toUpperCase().includes('LIBERADO'));
+        const temAguardando = exames.some(e => {
+          const s = String(e.status || '').toUpperCase();
+          return s.includes('AGUARDANDO') || s.includes('PENDENTE');
+        });
+
+        if (temLiberado && temAguardando) {
+          a.status_imagem = 'IMAGEM_PARCIALMENTE_LIBERADO';
+        } else if (temLiberado) {
+          a.status_imagem = 'IMAGEM_LAUDO_LIBERADO';
+        } else if (temAguardando) {
+          a.status_imagem = 'IMAGEM_AGUARDANDO_LAUDO';
+        }
+
+        a.paciente_nome_imagem = a.paciente_nome_imagem || d.paciente_nome_imagem || exames[0].paciente || null;
+        a.protocolo_clinux = a.protocolo_clinux || exames[0].protocolo || '';
+      }
+
+      atualizados.push(a);
+    } catch (e) {
+      atualizados.push(a);
+    }
+  }
+
+  return atualizados;
+}
+async function carregarDados() {
+  try {
+    const r = await fetch('/api/atendimentos/ativos');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    dadosGlobais = await r.json();
+    dadosGlobais = await enriquecerComDetalhesImagem(dadosGlobais);
+    atualizarDataTopo();
+    atualizarCards(dadosGlobais);
+    renderizarTabela(dadosGlobais);
+  } catch(e) { console.error(e); }
+}
+
+async function rodarPainel() {
+  const btn = document.querySelector('.btn-atualizar');
+  if(btn){btn.disabled=true;btn.textContent='⏳...';}
+  try {
+    await fetch('/api/rodar-painel',{method:'POST'});
+    setTimeout(carregarDados,3000);
+  } catch(e) { console.error(e); }
+  finally { if(btn){btn.disabled=false;btn.textContent='⟳ Atualizar';} }
+}
+
+document.getElementById('busca')?.addEventListener('input',()=>renderizarTabela(dadosGlobais));
+atualizarDataTopo();
+carregarDados();
+setInterval(carregarDados,15000);
+window.rodarPainel = rodarPainel;
+window.verDetalhes = verDetalhes;
+window.fecharModal = fecharModal;
+window.showTab = showTab;
+</script>
+
+<script>
+async function marcarECG(id) {
+  try {
+    const r = await fetch(`/api/atendimentos/${id}/ecg-realizado`, {
+      method: 'POST'
+    });
+
+    if (r.ok) {
+      carregarDados();
+    }
+  } catch(e) {
+    console.error(e);
+  }
+}
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+

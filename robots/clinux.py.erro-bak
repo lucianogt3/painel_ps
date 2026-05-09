@@ -1,0 +1,479 @@
+﻿import re
+from datetime import datetime, timedelta
+
+from config import URL_CLINUX, CLINUX_LOGIN, CLINUX_SENHA
+from utils import normalizar, iniciais_do_nome_completo, inferir_datetime_entrada_ps
+
+
+def limpar_texto(texto: str) -> str:
+    return re.sub(r"\s+", " ", str(texto or "")).strip()
+
+
+def iniciais_compativeis(iniciais_ps: str, nome_clinux: str) -> bool:
+    if not iniciais_ps or not nome_clinux:
+        return False
+    return normalizar(iniciais_ps) == iniciais_do_nome_completo(nome_clinux)
+
+
+def extrair_data_hora(texto: str):
+    m = re.search(r"(\d{2}/\d{2}/\d{4})\s+(\d{2}:\d{2})", str(texto or ""))
+    if not m:
+        return "", ""
+    return m.group(1), m.group(2)
+
+
+def status_imagem_por_linha(status_txt: str) -> str:
+    """Define status da imagem baseado no texto real do Clinux."""
+    s = normalizar(status_txt)
+
+    liberado = [
+        "LIBERADO",
+        "LAUDO LIBERADO",
+        "LAUDADO",
+        "ASSINADO",
+        "FINALIZADO",
+        "RESULTADO DISPONIVEL",
+        "DISPONIVEL",
+        "CONCLUIDO",
+        "CONCLUÍDO",
+    ]
+
+    aguardando = [
+        "PENDENTE",
+        "PROCESSANDO",
+        "AGUARDANDO",
+        "NAO LAUDADO",
+        "NÃO LAUDADO",
+        "SEM LAUDO",
+        "EM ANALISE",
+        "EM ANÁLISE",
+    ]
+
+    if any(x in s for x in liberado):
+        return "IMAGEM_LAUDO_LIBERADO"
+
+    if any(x in s for x in aguardando):
+        return "IMAGEM_AGUARDANDO_LAUDO"
+
+    return "IMAGEM_AGUARDANDO_LAUDO"
+
+def normalizar_procedimento(procedimento: str) -> str:
+    if not procedimento:
+        return ""
+    p = normalizar(procedimento)
+    
+    tipos = {
+        'TOMOGRAFIA': ['TOMOGRAFIA', 'TC', 'TOMÓGRAFIA', 'TOMOGRAFIA COMPUTADORIZADA'],
+        'RESSONANCIA': ['RESSONANCIA', 'RM', 'RESSONÂNCIA'],
+        'ULTRASSOM': ['ULTRASSOM', 'USG', 'ECOGRAFIA', 'DOPPLER', 'ULTRA-SOM'],
+        'MAMOGRAFIA': ['MAMOGRAFIA', 'MAMO'],
+        'ANGIOGRAFIA': ['ANGIOGRAFIA', 'ANGIO', 'ANGIOTOMOGRAFIA'],
+        'RX': ['RX', 'RAIO-X', 'RADIOGRAFIA', 'RADIO', 'RAIO X'],
+    }
+    
+    for tipo, palavras in tipos.items():
+        for palavra in palavras:
+            if palavra in p:
+                return tipo
+    if 'RX' in p or 'RADIO' in p:
+        return 'RX'
+    if len(procedimento) > 30:
+        return procedimento[:27] + "..."
+    return procedimento
+
+
+async def texto_pagina(page) -> str:
+    try:
+        return await page.locator("body").inner_text(timeout=10000)
+    except Exception:
+        return ""
+
+
+async def esta_na_tela_login(page) -> bool:
+    texto = await texto_pagina(page)
+    t = normalizar(texto)
+    return ("LOGIN/E-MAIL" in t or "LOGIN" in t) and "SENHA" in t
+
+
+async def esta_na_tela_exames(page) -> bool:
+    texto = await texto_pagina(page)
+    t = normalizar(texto)
+    return "LAUDO" in t and "IMAGEM" in t and "PROTOCOLO" in t
+
+
+async def login_clinux(page) -> bool:
+    if not CLINUX_LOGIN or not CLINUX_SENHA:
+        print("❌ CLINUX_LOGIN/CLINUX_SENHA não configurados.")
+        return False
+
+    print("🧬 Acessando Clinux...")
+
+    for tentativa in range(1, 4):
+        print(f"🔐 Login Clinux tentativa {tentativa}/3")
+
+        await page.goto(URL_CLINUX, wait_until="domcontentloaded", timeout=90000)
+        await page.wait_for_timeout(5000)
+
+        try:
+            await page.fill('#input-20', CLINUX_LOGIN)
+            await page.fill('#password', CLINUX_SENHA)
+        except Exception as e:
+            print(f"❌ Não preencheu login/senha: {e}")
+            continue
+
+        try:
+            await page.click('label[for="input-31"]')
+        except:
+            try:
+                await page.click('#input-31')
+            except:
+                pass
+
+        await page.wait_for_timeout(1000)
+
+        try:
+            await page.click('button:has-text("LOGIN")')
+        except:
+            print("❌ Não clicou em LOGIN.")
+            continue
+
+        await page.wait_for_timeout(10000)
+
+        if await esta_na_tela_exames(page) or 'exames' in page.url:
+            print("✅ Clinux acessado.")
+            return True
+
+    print("❌ Login Clinux falhou.")
+    return False
+
+
+async def selecionar_todos_itens_clinux(page):
+    try:
+        print("🔽 Tentando selecionar todos os itens...")
+
+        selects = page.locator(".v-select")
+        total = await selects.count()
+
+        for i in range(total):
+            sel = selects.nth(i)
+
+            try:
+                texto = await sel.inner_text(timeout=2000)
+            except Exception:
+                texto = ""
+
+            if any(x in texto for x in ["10", "15", "50", "100", "200", "Todos", "Linhas"]):
+                await sel.click(timeout=5000)
+                await page.wait_for_timeout(700)
+
+                for opcao in ["Todos", "TODOS", "200", "100", "50"]:
+                    try:
+                        await page.locator(".v-list-item__title", has_text=opcao).last.click(timeout=2000)
+                        print(f"✅ Itens por página: {opcao}")
+                        await page.wait_for_timeout(1500)
+                        return True
+                    except Exception:
+                        pass
+
+        print("⚠️ Não conseguiu alterar itens por página. Continuando.")
+        return False
+
+    except Exception as e:
+        print(f"⚠️ Erro ao selecionar itens: {repr(e)}")
+        return False
+
+async def definir_filtro_data(page, data_inicio: str, data_fim: str) -> bool:
+    """Define o filtro de data via JavaScript, sem clicar no input."""
+    try:
+        print(f"Preenchendo período: {data_inicio} até {data_fim}")
+
+        for _ in range(3):
+            try:
+                await page.keyboard.press("Escape")
+                await page.wait_for_timeout(500)
+            except Exception:
+                pass
+
+        try:
+            await page.evaluate("""
+                () => {
+                    document.querySelectorAll('.v-overlay__scrim, .v-overlay--active').forEach(el => {
+                        el.style.pointerEvents = 'none';
+                        el.style.display = 'none';
+                    });
+                }
+            """)
+            await page.wait_for_timeout(500)
+        except Exception:
+            pass
+
+        sucesso = await page.evaluate(
+            """([dataInicio, dataFim]) => {
+                const ignorar = ['checkbox', 'radio', 'button', 'submit', 'hidden'];
+
+                const inputs = Array.from(document.querySelectorAll('input')).filter(inp => {
+                    const tipo = (inp.getAttribute('type') || 'text').toLowerCase();
+                    const rect = inp.getBoundingClientRect();
+                    return rect.width > 0 && rect.height > 0 && !ignorar.includes(tipo);
+                });
+
+                if (inputs.length < 2) {
+                    return {ok:false, total:inputs.length};
+                }
+
+                const candidatos = inputs.filter(inp => {
+                    const ref = [
+                        inp.placeholder || '',
+                        inp.getAttribute('aria-label') || '',
+                        inp.getAttribute('autocomplete') || '',
+                        inp.value || ''
+                    ].join(' ').toLowerCase();
+
+                    return ref.includes('data') || ref.includes('date') || /\\d{2}\\/\\d{2}\\/\\d{4}/.test(ref);
+                });
+
+                const campos = candidatos.length >= 2 ? candidatos.slice(0, 2) : inputs.slice(0, 2);
+
+                campos[0].value = dataInicio;
+                campos[0].dispatchEvent(new Event('input', {bubbles:true}));
+                campos[0].dispatchEvent(new Event('change', {bubbles:true}));
+                campos[0].dispatchEvent(new Event('blur', {bubbles:true}));
+
+                campos[1].value = dataFim;
+                campos[1].dispatchEvent(new Event('input', {bubbles:true}));
+                campos[1].dispatchEvent(new Event('change', {bubbles:true}));
+                campos[1].dispatchEvent(new Event('blur', {bubbles:true}));
+
+                return {
+                    ok:true,
+                    total:inputs.length,
+                    usados:campos.map(c => ({
+                        id:c.id,
+                        placeholder:c.placeholder,
+                        value:c.value,
+                        type:c.type
+                    }))
+                };
+            }""",
+            [data_inicio, data_fim]
+        )
+
+        print(f"Resultado preenchimento datas: {sucesso}")
+
+        if not sucesso or not sucesso.get("ok"):
+            print("Não conseguiu preencher datas.")
+            return False
+
+        print("Datas preenchidas.")
+        return True
+
+    except Exception as e:
+        print(f"Erro ao definir data: {repr(e)}")
+        return False
+
+
+def extrair_nome_exame_clinux(row: list, paciente: str = "", protocolo: str = "") -> str:
+    """Tenta extrair o nome real do exame na linha do Clinux."""
+    texto_linha = " | ".join(row)
+    texto_norm = normalizar(texto_linha)
+
+    palavras_exame = [
+        "TOMOGRAFIA", "TC ", "RESSONANCIA", "RM ",
+        "ULTRASSOM", "USG", "ECOGRAFIA", "DOPPLER",
+        "RX", "RAIO", "RADIOGRAFIA", "MAMOGRAFIA", "ANGIO"
+    ]
+
+    # Primeiro: procura célula com palavra típica de exame
+    for cell in row:
+        c = normalizar(cell)
+        if any(p in c for p in palavras_exame):
+            return cell.strip()
+
+    # Segundo: tenta achar trecho no texto completo
+    padroes = [
+        r"(TOMOGRAFIA[^|]*)",
+        r"(TC\s+[^|]*)",
+        r"(RESSONANCIA[^|]*)",
+        r"(RM\s+[^|]*)",
+        r"(ULTRASSOM[^|]*)",
+        r"(USG[^|]*)",
+        r"(RADIOGRAFIA[^|]*)",
+        r"(RAIO[- ]?X[^|]*)",
+        r"(RX[^|]*)",
+        r"(MAMOGRAFIA[^|]*)",
+        r"(ANGIO[^|]*)",
+    ]
+
+    for padrao in padroes:
+        m = re.search(padrao, texto_linha, flags=re.IGNORECASE)
+        if m:
+            return limpar_texto(m.group(1))
+
+    return ""
+async def coletar_todos_exames_periodo(page, data_inicio: str, data_fim: str) -> list[dict]:
+    """Coleta exames do Clinux e extrai paciente/protocolo/procedimento/status."""
+    exames = []
+
+    await selecionar_todos_itens_clinux(page)
+
+    ok_data = await definir_filtro_data(page, data_inicio, data_fim)
+    if not ok_data:
+        print("Filtro de data falhou. Continuando sem travar.")
+        return []
+
+    try:
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(700)
+    except Exception:
+        pass
+
+    try:
+        await page.click('button:has-text("FILTRAR")', timeout=10000)
+        print("Filtro aplicado.")
+        await page.wait_for_timeout(5000)
+    except Exception as e:
+        print(f"Erro ao clicar em FILTRAR: {repr(e)}")
+        return []
+
+    for _ in range(5):
+        try:
+            await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            await page.wait_for_timeout(1000)
+        except Exception:
+            pass
+
+    try:
+        rows = await page.evaluate("""
+            () => {
+                const linhas = Array.from(document.querySelectorAll('tr'));
+                return linhas.map(row => {
+                    const cells = Array.from(row.querySelectorAll('td'))
+                        .map(td => td.innerText.trim())
+                        .filter(Boolean);
+                    return cells;
+                }).filter(cells => cells.length >= 3);
+            }
+        """)
+
+        print(f"Linhas lidas no Clinux: {len(rows)}")
+
+        for row in rows:
+            texto_linha = " | ".join(row)
+
+            protocolo = ""
+            for cell in row:
+                if re.fullmatch(r"\d{5,12}", cell.strip()):
+                    protocolo = cell.strip()
+                    break
+
+            if not protocolo:
+                for cell in row:
+                    m = re.search(r"\d{5,12}", cell)
+                    if m:
+                        protocolo = m.group(0)
+                        break
+
+            if not protocolo:
+                continue
+
+            status_txt = ""
+            for cell in row:
+                c = normalizar(cell)
+                if any(x in c for x in ["LIBERADO", "PENDENTE", "AGUARDANDO", "PROCESSANDO", "LAUDO", "NAO"]):
+                    status_txt = cell
+                    break
+
+            if not status_txt:
+                status_txt = texto_linha
+
+            procedimento_raw = extrair_nome_exame_clinux(row, paciente="", protocolo=protocolo)
+
+                # Nome provável: tem pelo menos 2 palavras com letras
+
+        if not iniciais_compativeis(iniciais_ps, nome):
+            continue
+
+        pontos = 10
+        if medico_ps and e.get("medico"):
+            med_ps_norm = normalizar(medico_ps).replace("DR.(A)", "").strip()
+            med_img_norm = normalizar(e.get("medico"))
+            if med_ps_norm and med_ps_norm.split()[0] in med_img_norm:
+                pontos += 2
+
+        candidatos.append({**e, "pontos": pontos})
+
+    candidatos.sort(key=lambda x: x.get("pontos", 0), reverse=True)
+    retorno["candidatos"] = candidatos
+    retorno["total_exames"] = len(candidatos)
+
+    if not candidatos:
+        retorno["status"] = "SEM_EXAME_IMAGEM"
+        retorno["observacao"] = f"Paciente {iniciais_ps} não encontrado."
+        return retorno
+
+    if any(c.get("status") == "IMAGEM_AGUARDANDO_LAUDO" for c in candidatos):
+        status_geral = "IMAGEM_AGUARDANDO_LAUDO"
+    else:
+        status_geral = "IMAGEM_LAUDO_LIBERADO"
+
+    escolhido = candidatos[0]
+    retorno.update({
+        "status": status_geral,
+        "paciente_imagem": escolhido.get("paciente", ""),
+        "protocolo": escolhido.get("protocolo", ""),
+        "procedimento": escolhido.get("procedimento", ""),
+        "exames": candidatos,
+        "observacao": f"{len(candidatos)} exame(s) encontrado(s).",
+    })
+
+    return retorno
+
+
+async def buscar_todos_exames_periodo(page, pacientes_ativos: list):
+    """Busca todos os exames do período baseado nos pacientes ativos"""
+    
+    if not pacientes_ativos:
+        return []
+    
+    if await esta_na_tela_login(page):
+        ok_login = await login_clinux(page)
+        if not ok_login:
+            return []
+    
+    data_mais_antiga = None
+    for paciente in pacientes_ativos:
+        entrada = paciente.get("entrada_ps_dt") or paciente.get("entrada_ps")
+        if entrada:
+            try:
+                if isinstance(entrada, datetime):
+                    data_paciente = entrada
+                else:
+                    partes = re.findall(r"(\d{2})/(\d{2})/(\d{4})", str(entrada))
+                    if partes:
+                        data_paciente = datetime(int(partes[0][2]), int(partes[0][1]), int(partes[0][0]))
+                    else:
+                        continue
+                if data_mais_antiga is None or data_paciente < data_mais_antiga:
+                    data_mais_antiga = data_paciente
+            except:
+                pass
+    
+    if data_mais_antiga:
+        data_inicio = data_mais_antiga.strftime("%d/%m/%Y")
+    else:
+        data_inicio = (datetime.now() - timedelta(days=7)).strftime("%d/%m/%Y")
+    
+    data_fim = datetime.now().strftime("%d/%m/%Y")
+    
+    print(f"📅 Buscando exames do período: {data_inicio} até {data_fim}")
+    
+    return await coletar_todos_exames_periodo(page, data_inicio, data_fim)
+
+
+
+
+
+
+
+
+

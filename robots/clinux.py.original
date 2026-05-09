@@ -1,0 +1,24 @@
+﻿import re
+import time
+import requests
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+def extrair_catracas():
+    """Extrai dados das catracas do Clinux."""
+    try:
+        # Placeholder - implementar lógica real
+        return {"status": "ok", "catracas": []}
+    except Exception as e:
+        print(f"Erro no clinux: {e}")
+        return {"status": "erro", "erro": str(e)}
+
+def validar_acesso(cpf):
+    """Valida acesso no Clinux."""
+    try:
+        # Placeholder
+        return {"autorizado": True}
+    except Exception as e:
+        return {"autorizado": False, "erro": str(e)}

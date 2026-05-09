@@ -1,0 +1,62 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Banco de dados
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+debug/
+*.log
+
+# PDFs e arquivos temporários
+pdfs/
+*.pdf
+*.tmp
+*.temp
+
+# Configurações locais
+config_local.py
+.env
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Arquivos de instância
+instance/
+*.pid
+
+# Relatórios
+relatorios/
+*.xlsx
+*.xls
+
+# Backup
+*.bak
+*.backup
+
+# Dados sensíveis
+*.key
+*.pem
+credentials.json

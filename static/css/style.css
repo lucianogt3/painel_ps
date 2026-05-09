@@ -1,0 +1,409 @@
+/* Reset e base */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, sans-serif;
+  background: #f0f2f5;
+  color: #1e293b;
+  padding: 1.5rem;
+  line-height: 1.4;
+}
+
+/* Topbar */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+.logo-area h1 {
+  font-size: 1.7rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #0f3b5e, #1e6f5c);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  letter-spacing: -0.3px;
+}
+
+.logo-area p {
+  font-size: 0.85rem;
+  color: #475569;
+  margin-top: 0.2rem;
+}
+
+.btn-atualizar {
+  background: #0f3b5e;
+  color: white;
+  border: none;
+  padding: 0.6rem 1.4rem;
+  border-radius: 2rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.btn-atualizar:hover {
+  background: #1a4c6e;
+  transform: scale(1.02);
+}
+
+/* Cards resumo */
+.cards {
+  display: flex;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+
+.card {
+  background: white;
+  border-radius: 1.2rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  padding: 1rem 1.8rem;
+  min-width: 140px;
+  text-align: center;
+  border-left: 6px solid #cbd5e1;
+  transition: all 0.2s;
+}
+
+.card span {
+  font-size: 2.2rem;
+  font-weight: 800;
+  display: block;
+  color: #0f172a;
+}
+
+.card small {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.card:first-child { border-left-color: #1976d2; background: #eff6ff; }
+.card.ok { border-left-color: #2e7d32; background: #f0fdf4; }
+.card.warn { border-left-color: #ed6c02; background: #fff7ed; }
+.card.danger { border-left-color: #d32f2f; background: #fef2f2; }
+
+/* Tabela */
+.panel {
+  background: white;
+  border-radius: 1.2rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.panel h2 {
+  padding: 1.2rem 1.5rem 0.5rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.tabela-wrapper {
+  overflow-x: auto;
+  padding: 0 0 0.5rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+th {
+  background: #f8fafc;
+  padding: 0.9rem 0.8rem;
+  text-align: left;
+  font-weight: 700;
+  color: #1e293b;
+  border-bottom: 2px solid #e2e8f0;
+  white-space: nowrap;
+  min-width: 80px;
+}
+
+td {
+  padding: 0.8rem 0.8rem;
+  border-bottom: 1px solid #edf2f7;
+  vertical-align: middle;
+}
+
+tr:hover td {
+  background-color: #fafcff;
+}
+
+/* Badges com glow */
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.8rem;
+  border-radius: 30px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  letter-spacing: 0.3px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.badge-ok {
+  background: #2e7d32;
+  color: white;
+  box-shadow: 0 0 4px #2e7d3277;
+}
+
+.badge-warn {
+  background: #ed6c02;
+  color: white;
+  box-shadow: 0 0 4px #ed6c0277;
+}
+
+.badge-danger {
+  background: #d32f2f;
+  color: white;
+  box-shadow: 0 0 4px #d32f2f77;
+}
+
+.badge-info {
+  background: #0284c7;
+  color: white;
+  box-shadow: 0 0 4px #0284c777;
+}
+
+.badge-neutral {
+  background: #6c757d;
+  color: white;
+}
+
+/* Pisca-ok para aguardando desfecho (lab e/ou imagem ok) */
+.pisca-ok {
+  animation: pulse-green 1.2s infinite;
+  background-color: #e8f5e9;
+}
+
+@keyframes pulse-green {
+  0% { background-color: #e8f5e9; }
+  50% { background-color: #c8e6c9; }
+  100% { background-color: #e8f5e9; }
+}
+
+/* Responsivo */
+@media (max-width: 750px) {
+  body { padding: 1rem; }
+  .card { padding: 0.7rem 1rem; min-width: 100px; }
+  .card span { font-size: 1.6rem; }
+  th, td { font-size: 0.7rem; padding: 0.5rem 0.4rem; }
+  .badge { font-size: 0.6rem; padding: 0.15rem 0.5rem; }
+}
+/* Topbar melhorada */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.search-box {
+  min-width: 250px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.6rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 2rem;
+  font-size: 0.85rem;
+  background: white;
+  transition: all 0.2s;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #0f3b5e;
+  box-shadow: 0 0 0 3px rgba(15, 59, 94, 0.1);
+}
+
+.btn-atualizar {
+  background: #0f3b5e;
+  color: white;
+  border: none;
+  padding: 0.6rem 1.4rem;
+  border-radius: 2rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-atualizar:hover:not(:disabled) {
+  background: #1a4c6e;
+  transform: scale(1.02);
+}
+
+.btn-atualizar:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Panel header */
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.2rem 1.5rem 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.panel-header h2 {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.panel-stats {
+  font-size: 0.8rem;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+}
+
+/* Badges melhoradas */
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.8rem;
+  border-radius: 30px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.badge-ok {
+  background: #2e7d32;
+  color: white;
+}
+
+.badge-warn {
+  background: #ed6c02;
+  color: white;
+}
+
+.badge-danger {
+  background: #d32f2f;
+  color: white;
+}
+
+.badge-info {
+  background: #0284c7;
+  color: white;
+}
+
+.badge-neutral {
+  background: #6c757d;
+  color: white;
+}
+
+/* Tabela responsiva */
+.tabela-wrapper {
+  overflow-x: auto;
+  padding: 0 0 0.5rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  min-width: 800px;
+}
+
+th {
+  background: #f8fafc;
+  padding: 0.9rem 0.8rem;
+  text-align: left;
+  font-weight: 700;
+  color: #1e293b;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+td {
+  padding: 0.8rem 0.8rem;
+  border-bottom: 1px solid #edf2f7;
+  vertical-align: middle;
+}
+
+tr:hover td {
+  background-color: #fafcff;
+}
+
+/* Animação pisca-ok */
+.pisca-ok {
+  animation: pulse-green 1.2s infinite;
+}
+
+@keyframes pulse-green {
+  0% { background-color: #e8f5e9; }
+  50% { background-color: #c8e6c9; }
+  100% { background-color: #e8f5e9; }
+}
+
+/* Responsivo */
+@media (max-width: 768px) {
+  body { padding: 1rem; }
+  .card { padding: 0.7rem 1rem; min-width: 100px; }
+  .card span { font-size: 1.6rem; }
+  th, td { font-size: 0.7rem; padding: 0.5rem 0.4rem; }
+  .badge { font-size: 0.6rem; padding: 0.15rem 0.5rem; }
+  .topbar-actions { width: 100%; }
+  .search-box { flex: 1; }
+}
+.badge-clickable {
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.badge-clickable:hover {
+    transform: scale(1.05);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.btn-ver-exames {
+    background: linear-gradient(135deg, #0f3b5e, #1e6f5c);
+    color: white;
+    border: none;
+    padding: 0.3rem 0.8rem;
+    border-radius: 1rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-ver-exames:hover {
+    transform: scale(1.05);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}

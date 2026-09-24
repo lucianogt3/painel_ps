@@ -8,18 +8,18 @@ def parece_lixo_painel(texto: str) -> bool:
 
     bloqueados = [
         "DOR TORACICA",
-        "DOR TORÁCICA",
+        "DOR TORÃƒÂCICA",
         "AFFEGO SAUDE",
-        "AFFEGO SAÚDE",
+        "AFFEGO SAÃƒÅ¡DE",
         "BRADESCO SAUDE",
-        "BRADESCO SAÚDE",
+        "BRADESCO SAÃƒÅ¡DE",
         "UNIMED",
         "IPASGO",
         "SAUDE CAIXA",
-        "SAÚDE CAIXA",
+        "SAÃƒÅ¡DE CAIXA",
         "PRONTO SOCORRO",
         "CONVENIO",
-        "CONVÊNIO",
+        "CONVÃƒÅ NIO",
         "PARTICULAR",
     ]
 
@@ -63,7 +63,7 @@ async def coletar_painel_ps(page) -> list[dict]:
         if not paciente or parece_lixo_painel(paciente):
             continue
 
-        if not re.search(r"[A-Za-zÀ-ÿ]", paciente):
+        if not re.search(r"[A-Za-zÃƒâ‚¬-ÃƒÂ¿]", paciente):
             continue
 
         pacientes.append({

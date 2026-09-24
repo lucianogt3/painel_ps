@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 from apscheduler.schedulers.background import BackgroundScheduler
 from playwright.async_api import async_playwright
@@ -22,7 +22,7 @@ _running_exames = False
 
 
 async def ciclo_painel_async():
-    print("🔄 Executando ciclo do painel...")
+    print("ðŸ”„ Executando ciclo do painel...")
     browser = None
     try:
         async with async_playwright() as p:
@@ -37,19 +37,19 @@ async def ciclo_painel_async():
     finally:
         if browser:
             await browser.close()
-    print(f"✅ Painel atualizado: {len(pacientes)} pacientes encontrados")
+    print(f"âœ… Painel atualizado: {len(pacientes)} pacientes encontrados")
 
 
 def ciclo_painel():
     global _running_painel
     if _running_painel:
-        print("⏳ Ciclo painel anterior ainda rodando...")
+        print("â³ Ciclo painel anterior ainda rodando...")
         return
     _running_painel = True
     try:
         asyncio.run(ciclo_painel_async())
     except Exception as e:
-        print(f"❌ Erro ciclo painel: {e}")
+        print(f"âŒ Erro ciclo painel: {e}")
     finally:
         _running_painel = False
 
@@ -122,13 +122,13 @@ def extrair_exames_anteriores(atendimento, tipo):
 
 
 async def ciclo_exames_async():
-    print("🧪 Iniciando ciclo de exames...")
+    print("ðŸ§ª Iniciando ciclo de exames...")
     atendimentos = buscar_pacientes_ativos_para_exames()
     if not atendimentos:
-        print("⚠️ Nenhum paciente ativo para consultar exames")
+        print("âš ï¸ Nenhum paciente ativo para consultar exames")
         return
     
-    print(f"🔎 {len(atendimentos)} pacientes ativos para consultar")
+    print(f"ðŸ”Ž {len(atendimentos)} pacientes ativos para consultar")
     
     browser = None
     try:
@@ -147,16 +147,16 @@ async def ciclo_exames_async():
             page_clinux = await context.new_page()
             
             # 1. Login no Hemolabor
-            print("🔐 Fazendo login no Hemolabor...")
+            print("ðŸ” Fazendo login no Hemolabor...")
             hemo_ok = await login_hemolabor(page_hemo)
-            print(f"   Hemolabor: {'✅ OK' if hemo_ok else '❌ FALHOU'}")
+            print(f"   Hemolabor: {'âœ… OK' if hemo_ok else 'âŒ FALHOU'}")
             
             # 2. Login no Clinux
-            print("🔐 Fazendo login no Clinux...")
+            print("ðŸ” Fazendo login no Clinux...")
             clinux_ok = await login_clinux(page_clinux)
-            print(f"   Clinux: {'✅ OK' if clinux_ok else '❌ FALHOU'}")
+            print(f"   Clinux: {'âœ… OK' if clinux_ok else 'âŒ FALHOU'}")
             
-            # Determina período Clinux com base no paciente mais antigo do painel
+            # Determina perÃ­odo Clinux com base no paciente mais antigo do painel
             datas_entrada = []
             for item in atendimentos:
                 if getattr(item, "entrada_ps_dt", None):
@@ -174,47 +174,58 @@ async def ciclo_exames_async():
                 data_inicio = datetime.now().strftime("%d/%m/%Y")
 
             data_fim = datetime.now().strftime("%d/%m/%Y")
-            print(f"📅 Período Clinux ajustado pelo painel: {data_inicio} até {data_fim}")
+            print(f"ðŸ“… PerÃ­odo Clinux ajustado pelo painel: {data_inicio} atÃ© {data_fim}")
             
-            # Busca TODOS os exames do período uma única vez
+            # Busca TODOS os exames do perÃ­odo uma Ãºnica vez
             todos_exames = []
             if clinux_ok:
                 todos_exames = await coletar_todos_exames_periodo(page_clinux, data_inicio, data_fim)
-                print(f"📊 Total de exames no período: {len(todos_exames)}")
+                print(f"ðŸ“Š Total de exames no perÃ­odo: {len(todos_exames)}")
             
             # 3. Processa cada paciente
             for a in atendimentos:
                 paciente_dict = atendimento_para_dict(a)
-                print(f"\n🔎 Processando: {a.paciente_iniciais} (entrada: {a.entrada_ps})")
+                print(f"\nðŸ”Ž Processando: {a.paciente_iniciais} (entrada: {a.entrada_ps})")
                 
-                # Hemolabor - consulta COM exames anteriores para preservar histórico
+                # Hemolabor - consulta COM exames anteriores para preservar histÃ³rico
                 if hemo_ok:
                     try:
                         exames_anteriores_lab = extrair_exames_anteriores(a, 'lab')
                         if exames_anteriores_lab:
-                            print(f"   📚 Histórico LAB anterior: {len(exames_anteriores_lab)} exame(s)")
+                            print(f"   ðŸ“š HistÃ³rico LAB anterior: {len(exames_anteriores_lab)} exame(s)")
                         
-                        resultado_hemo = await consultar_hemolabor_para_paciente(page_hemo, paciente_dict, exames_anteriores_lab)
+                        if a.status_laboratorio == "TUDO_LIBERADO" and exames_anteriores_lab:
+                            print("   ? LAB j? liberado. Mantendo hist?rico salvo sem nova consulta.")
+                            resultado_hemo = {
+                                "status": "TUDO_LIBERADO",
+                                "exames": exames_anteriores_lab,
+                                "todos_exames": exames_anteriores_lab,
+                                "paciente_laboratorio": a.paciente_nome_lab,
+                                "numero_atendimento": a.atendimento_hemo,
+                                "prescricao": getattr(a, "prescricao_hemo", None),
+                            }
+                        else:
+                            resultado_hemo = await consultar_hemolabor_para_paciente(page_hemo, paciente_dict, exames_anteriores_lab)
                         aplicar_resultado_hemolabor(a.id, resultado_hemo)
                         
                         total_exames = len(resultado_hemo.get('todos_exames', resultado_hemo.get('exames', [])))
                         novos = resultado_hemo.get('novos_exames', [])
-                        print(f"   📋 Lab: {resultado_hemo.get('status')} - Total acumulado: {total_exames} exame(s)")
+                        print(f"   ðŸ“‹ Lab: {resultado_hemo.get('status')} - Total acumulado: {total_exames} exame(s)")
                         if novos:
-                            print(f"      🆕 NOVOS EXAMES LAB: {len(novos)}")
+                            print(f"      ðŸ†• NOVOS EXAMES LAB: {len(novos)}")
                     except Exception as e:
-                        print(f"   ❌ Erro Hemolabor: {e}")
+                        print(f"   âŒ Erro Hemolabor: {e}")
                 
-                # Clinux - consulta COM exames anteriores para preservar histórico
+                # Clinux - consulta COM exames anteriores para preservar histÃ³rico
                 if clinux_ok:
                     try:
                         exames_anteriores_img = extrair_exames_anteriores(a, 'img')
                         if exames_anteriores_img:
-                            print(f"   📚 Histórico IMAGEM anterior: {len(exames_anteriores_img)} exame(s)")
+                            print(f"   ðŸ“š HistÃ³rico IMAGEM anterior: {len(exames_anteriores_img)} exame(s)")
                         
                         resultado_clinux = await consultar_clinux_para_paciente(page_clinux, paciente_dict, todos_exames)
                         
-                        # PRESERVA EXAMES ANTERIORES que não estejam nos novos resultados
+                        # PRESERVA EXAMES ANTERIORES que nÃ£o estejam nos novos resultados
                         exames_preservados = []
                         if exames_anteriores_img:
                             protocolos_atuais = {e.get('protocolo') for e in resultado_clinux.get('exames', []) if e.get('protocolo')}
@@ -236,34 +247,34 @@ async def ciclo_exames_async():
                         resultado_clinux['total_acumulado'] = len(resultado_clinux['exames'])
                         
                         aplicar_resultado_clinux(a.id, resultado_clinux)
-                        print(f"   🖼️ Imagem: {resultado_clinux.get('status')} - Total acumulado: {len(resultado_clinux.get('exames', []))} exame(s)")
+                        print(f"   ðŸ–¼ï¸ Imagem: {resultado_clinux.get('status')} - Total acumulado: {len(resultado_clinux.get('exames', []))} exame(s)")
                         
                     except Exception as e:
-                        print(f"   ❌ Erro Clinux: {e}")
+                        print(f"   âŒ Erro Clinux: {e}")
     
     finally:
         if browser:
             await browser.close()
     
-    print("✅ Ciclo de exames concluído")
+    print("âœ… Ciclo de exames concluÃ­do")
 
 
 def ciclo_exames():
     global _running_exames
     if _running_exames:
-        print("⏳ Ciclo exames anterior ainda rodando...")
+        print("â³ Ciclo exames anterior ainda rodando...")
         return
     _running_exames = True
     try:
         asyncio.run(ciclo_exames_async())
     except Exception as e:
-        print(f"❌ Erro ciclo exames: {e}")
+        print(f"âŒ Erro ciclo exames: {e}")
     finally:
         _running_exames = False
 
 
 def iniciar_scheduler():
-    print("🚀 Iniciando scheduler...")
+    print("ðŸš€ Iniciando scheduler...")
 
     scheduler.add_job(
         ciclo_painel,
@@ -275,7 +286,7 @@ def iniciar_scheduler():
         coalesce=True,
         misfire_grace_time=60,
     )
-    print(f"   ✅ Painel: a cada {INTERVALO_PAINEL_SEGUNDOS}s")
+    print(f"   âœ… Painel: a cada {INTERVALO_PAINEL_SEGUNDOS}s")
 
     scheduler.add_job(
         ciclo_exames,
@@ -287,12 +298,12 @@ def iniciar_scheduler():
         coalesce=True,
         misfire_grace_time=300,
     )
-    print(f"   ✅ Exames: a cada {INTERVALO_EXAMES_SEGUNDOS}s")
+    print(f"   âœ… Exames: a cada {INTERVALO_EXAMES_SEGUNDOS}s")
 
     if not scheduler.running:
         scheduler.start()
 
-    print("🔄 Executando primeira rodada do painel...")
+    print("ðŸ”„ Executando primeira rodada do painel...")
     ciclo_painel()
 
-    print("⏳ Ciclo de exames será executado pelo agendamento.")
+    print("â³ Ciclo de exames serÃ¡ executado pelo agendamento.")

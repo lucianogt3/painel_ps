@@ -2,6 +2,7 @@
 from database import SessionLocal
 from models import AtendimentoPS, EventoAtendimento
 from utils import gerar_chave_painel, inferir_datetime_entrada_ps, agora
+from services.exames_merge import merge_exames, recalcular_status_geral, agrupar_por_protocolo
 
 
 def registrar_evento(db, atendimento_id: int, tipo: str, descricao: str):
@@ -20,11 +21,7 @@ def atualizar_atendimentos_painel(pacientes_painel: list[dict]):
         chaves_ativas = set()
 
         for p in pacientes_painel:
-            chave = gerar_chave_painel(
-                p.get("paciente"),
-                p.get("entrada_ps"),
-                p.get("local")
-            )
+            chave = gerar_chave_painel(p.get("paciente"), p.get("entrada_ps"), p.get("local"))
 
             chaves_ativas.add(chave)
 
@@ -110,7 +107,7 @@ def buscar_pacientes_ativos_para_exames():
 
 
 def has_only_cultures(exames_list: list) -> bool:
-    """Verifica se todos os exames sÃ£o culturas (exames demorados que nÃ£o travam desfecho)"""
+    """Verifica se todos os exames sÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o culturas (exames demorados que nÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o travam desfecho)"""
     if not exames_list:
         return False
     
@@ -129,7 +126,7 @@ def has_only_cultures(exames_list: list) -> bool:
 
 def aplicar_resultado_hemolabor(atendimento_id: int, resultado: dict):
     """
-    Aplica resultado do Hemolabor preservando o histÃ³rico de exames.
+    Aplica resultado do Hemolabor preservando o histÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³rico de exames.
     """
     db = SessionLocal()
     try:
@@ -148,32 +145,10 @@ def aplicar_resultado_hemolabor(atendimento_id: int, resultado: dict):
             except:
                 exames_anteriores = []
         
-        # ObtÃ©m exames atuais do resultado
+        # ObtÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©m exames atuais do resultado
         exames_atuais = resultado.get("todos_exames", resultado.get("exames", []))
         
-        # PRESERVA EXAMES ANTERIORES
-        todos_exames = []
-        
-        # Adiciona exames anteriores que nÃ£o estÃ£o nos atuais
-        if exames_anteriores:
-            seq_atuais = [e.get("seq") for e in exames_atuais if e.get("seq")]
-            for ex_ant in exames_anteriores:
-                if ex_ant.get("seq") not in seq_atuais:
-                    todos_exames.append(ex_ant)
-        
-        # Adiciona exames atuais
-        todos_exames.extend(exames_atuais)
-        
-        # Remove duplicatas
-        unicos = {}
-        for e in todos_exames:
-            chave = e.get("seq", "")
-            if chave:
-                unicos[chave] = e
-        todos_exames = list(unicos.values())
-        
-        # Ordena por data (mais recente primeiro)
-        todos_exames.sort(key=lambda x: x.get("dt_prescricao", ""), reverse=True)
+        todos_exames = merge_exames(exames_anteriores, exames_atuais)
 
         # Detecta novos exames
         novos_exames = []
@@ -199,7 +174,7 @@ def aplicar_resultado_hemolabor(atendimento_id: int, resultado: dict):
                 "NOVOS_EXAMES_LAB",
                 f"{len(novos_exames)} novo(s) exame(s): {', '.join(nomes_novos)}"
             )
-            print(f"   ðŸ†• NOVOS EXAMES LAB: {len(novos_exames)}")
+            print(f"   ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ NOVOS EXAMES LAB: {len(novos_exames)}")
 
         atualizar_status_final(a)
 
@@ -218,7 +193,7 @@ def aplicar_resultado_hemolabor(atendimento_id: int, resultado: dict):
 
 def aplicar_resultado_clinux(atendimento_id: int, resultado: dict):
     """
-    Aplica resultado do Clinux preservando o histÃ³rico de exames.
+    Aplica resultado do Clinux preservando o histÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³rico de exames.
     """
     db = SessionLocal()
     try:
@@ -236,28 +211,10 @@ def aplicar_resultado_clinux(atendimento_id: int, resultado: dict):
             except:
                 pass
         
-        # ObtÃ©m exames atuais do resultado
+        # ObtÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©m exames atuais do resultado
         exames_atuais = resultado.get("exames", [])
-        todos_exames = []
-        
-        # Preserva exames anteriores
-        if exames_anteriores:
-            protocolos_atuais = [e.get("protocolo") for e in exames_atuais if e.get("protocolo")]
-            for ex_ant in exames_anteriores:
-                if ex_ant.get("protocolo") not in protocolos_atuais:
-                    todos_exames.append(ex_ant)
-        
-        # Adiciona exames atuais
-        todos_exames.extend(exames_atuais)
-        
-        # Remove duplicatas
-        unicos = {}
-        for e in todos_exames:
-            chave = e.get("protocolo", "")
-            if chave:
-                unicos[chave] = e
-        todos_exames = list(unicos.values())
-        
+        todos_exames = merge_exames(exames_anteriores, exames_atuais)
+
         # Detecta novos exames
         novos_exames = []
         if exames_anteriores:
@@ -277,7 +234,7 @@ def aplicar_resultado_clinux(atendimento_id: int, resultado: dict):
         )
 
         if tem_liberado and tem_aguardando:
-            status_historico = "IMAGEM_PARCIALMENTE_LIBERADO"
+            status_historico = "LIBERADO_PARCIALMENTE"
         elif tem_liberado:
             status_historico = "IMAGEM_LAUDO_LIBERADO"
         elif tem_aguardando:
@@ -299,7 +256,7 @@ def aplicar_resultado_clinux(atendimento_id: int, resultado: dict):
                 "NOVOS_EXAMES_IMAGEM",
                 f"{len(novos_exames)} novo(s) exame(s): {', '.join(nomes_novos)}"
             )
-            print(f"   ðŸ†• NOVOS EXAMES IMAGEM: {len(novos_exames)}")
+            print(f"   ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ NOVOS EXAMES IMAGEM: {len(novos_exames)}")
 
         atualizar_status_final(a)
 
@@ -320,15 +277,15 @@ def atualizar_status_final(a: AtendimentoPS):
     """
     REGRA CORRIGIDA COM CULTURAS:
     
-    - Exames de cultura (hemocultura, urocultura, etc.) NÃƒO travam o desfecho
-    - Se sÃ³ tem culturas pendentes, considera como SEM_EXAMES_RELEVANTES
-    - Culturas aparecem no modal mas nÃ£o bloqueiam a alta
+    - Exames de cultura (hemocultura, urocultura, etc.) NÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢O travam o desfecho
+    - Se sÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³ tem culturas pendentes, considera como SEM_EXAMES_RELEVANTES
+    - Culturas aparecem no modal mas nÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o bloqueiam a alta
     """
     
     lab = a.status_laboratorio or "NAO_CONSULTADO"
     img = a.status_imagem or "NAO_CONSULTADO"
     
-    # Carrega exames para verificar se sÃ£o apenas culturas
+    # Carrega exames para verificar se sÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o apenas culturas
     exames_lab = []
     if a.exames_lab_json:
         try:
@@ -338,7 +295,7 @@ def atualizar_status_final(a: AtendimentoPS):
         except:
             pass
     
-    # Verifica se os exames pendentes sÃ£o APENAS culturas
+    # Verifica se os exames pendentes sÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o APENAS culturas
     lab_pendente = lab in [
         "TEM_EXAME_PENDENTE",
         "PENDENTE_OU_PROCESSANDO",
@@ -368,12 +325,16 @@ def atualizar_status_final(a: AtendimentoPS):
         "",
     ]
     
-    # SE SÃ“ TEM CULTURAS PENDENTES, NÃƒO TRAVA O DESFECHO
+    # SE SÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ TEM CULTURAS PENDENTES, NÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢O TRAVA O DESFECHO
     if lab_pendente and has_only_cultures(exames_lab):
         lab_pendente = False
-        lab_sem = True  # Trata como se nÃ£o tivesse exames relevantes
+        lab_sem = True  # Trata como se nÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o tivesse exames relevantes
     
-    # Qualquer pendÃªncia que nÃ£o seja cultura -> AGUARDANDO_EXAME
+    # Qualquer pendÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Âªncia que nÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o seja cultura -> AGUARDANDO_EXAME
+    if (lab_pendente or img_pendente) and (lab_liberado or img_liberada):
+        a.status_final = "LIBERADO_PARCIALMENTE"
+        return
+
     if lab_pendente or img_pendente:
         a.status_final = "AGUARDANDO_EXAME"
         return
@@ -385,7 +346,7 @@ def atualizar_status_final(a: AtendimentoPS):
             a.exames_ok_em = agora()
         return
     
-    # Apenas laboratÃ³rio liberado (ou sÃ³ culturas)
+    # Apenas laboratÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³rio liberado (ou sÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³ culturas)
     if lab_liberado and img_sem:
         a.status_final = "LAB_OK_SEM_IMAGEM"
         if not a.exames_ok_em:
@@ -399,12 +360,13 @@ def atualizar_status_final(a: AtendimentoPS):
             a.exames_ok_em = agora()
         return
     
-    # Nenhum exame relevante encontrado (ou sÃ³ culturas)
+    # Nenhum exame relevante encontrado (ou sÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³ culturas)
     if lab_sem and img_sem:
         a.status_final = "SEM_EXAMES_SOLICITADOS"
         return
     
     a.status_final = "EM_ANALISE"
+
 
 
 

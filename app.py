@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import os
 import json
 from datetime import datetime, timedelta
@@ -8,53 +8,53 @@ from flask import Flask, render_template, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
 
-# ===================== CONFIGURAÇÃO INICIAL =====================
-# Carrega variáveis do .env
-env_path = Path(__file__).parent.parent / ".env"
+# ===================== CONFIGURAÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã†â€™O INICIAL =====================
+# Carrega variÃƒÆ’Ã‚Â¡veis do .env
+env_path = Path(__file__).parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
-# Fallback manual para credenciais (caso o .env não carregue)
+# Fallback manual para credenciais (caso o .env nÃƒÆ’Ã‚Â£o carregue)
 if not os.getenv("HEMO_LOGIN"):
     os.environ["HEMO_LOGIN"] = "rlc"
     os.environ["HEMO_SENHA"] = "hemo2016"
     os.environ["CLINUX_LOGIN"] = "Dicomvix"
     os.environ["CLINUX_SENHA"] = "imagem"
 
-# Adiciona o diretório atual ao path do Python
+# Adiciona o diretÃƒÆ’Ã‚Â³rio atual ao path do Python
 current_dir = Path(__file__).parent
 sys.path.insert(0, str(current_dir))
 
-# Pastas de templates e estáticos
+# Pastas de templates e estÃƒÆ’Ã‚Â¡ticos
 template_dir = current_dir / "templates"
 static_dir = current_dir / "static"
 
 print("=" * 50)
-print(f"🔐 HEMO_LOGIN: {os.getenv('HEMO_LOGIN')}")
-print(f"🔐 CLINUX_LOGIN: {os.getenv('CLINUX_LOGIN')}")
-print(f"🚀 Iniciando Monitor PS...")
-print(f"📁 Template dir: {template_dir} (existe: {template_dir.exists()})")
-print(f"📁 Static dir: {static_dir} (existe: {static_dir.exists()})")
+print(f"ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â HEMO_LOGIN: {os.getenv('HEMO_LOGIN')}")
+print(f"ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â CLINUX_LOGIN: {os.getenv('CLINUX_LOGIN')}")
+print(f"ÃƒÂ°Ã…Â¸Ã…Â¡Ã¢â€šÂ¬ Iniciando Monitor PS...")
+print(f"ÃƒÂ°Ã…Â¸Ã¢â‚¬Å“Ã‚Â Template dir: {template_dir} (existe: {template_dir.exists()})")
+print(f"ÃƒÂ°Ã…Â¸Ã¢â‚¬Å“Ã‚Â Static dir: {static_dir} (existe: {static_dir.exists()})")
 print("=" * 50)
 
 if not template_dir.exists():
-    print("❌ PASTA DE TEMPLATES NÃO ENCONTRADA!")
+    print("ÃƒÂ¢Ã‚ÂÃ…â€™ PASTA DE TEMPLATES NÃƒÆ’Ã†â€™O ENCONTRADA!")
     print(f"   Procurei em: {template_dir}")
-    print("   Certifique-se que dashboard.html está em backend/templates/")
+    print("   Certifique-se que dashboard.html estÃƒÆ’Ã‚Â¡ em backend/templates/")
 
-# ===================== CRIAÇÃO DO APP =====================
+# ===================== CRIAÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã†â€™O DO APP =====================
 app = Flask(__name__,
             template_folder=str(template_dir),
             static_folder=str(static_dir))
 CORS(app)
 
-# ===================== IMPORTAÇÃO DOS MÓDULOS LOCAIS =====================
+# ===================== IMPORTAÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã†â€™O DOS MÃƒÆ’Ã¢â‚¬Å“DULOS LOCAIS =====================
 from database import init_db, SessionLocal
 from models import AtendimentoPS
 from scheduler import iniciar_scheduler, ciclo_painel
 
-# ===================== FUNÇÃO AUXILIAR DE SERIALIZAÇÃO =====================
+# ===================== FUNÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã†â€™O AUXILIAR DE SERIALIZAÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã†â€™O =====================
 def serialize_atendimento(a: AtendimentoPS) -> dict:
-    """Converte um objeto AtendimentoPS em dicionário para JSON."""
+    """Converte um objeto AtendimentoPS em dicionÃƒÆ’Ã‚Â¡rio para JSON."""
     import json
     
     # Carregar exames de imagem do JSON
@@ -68,6 +68,7 @@ def serialize_atendimento(a: AtendimentoPS) -> dict:
     
     return {
         "id": a.id,
+        "paciente_nome": a.paciente_nome_lab or a.paciente_nome_imagem or a.paciente_iniciais,
         "paciente_iniciais": a.paciente_iniciais,
         "paciente_nome_lab": a.paciente_nome_lab,
         "paciente_nome_imagem": a.paciente_nome_imagem,
@@ -135,7 +136,8 @@ def api_status():
     db = SessionLocal()
     try:
         ativos = db.query(AtendimentoPS).filter(
-            AtendimentoPS.ativo == True
+            AtendimentoPS.ativo == True,
+            AtendimentoPS.saiu_painel_em == None
         ).all()
         resumo = {}
         for a in ativos:
@@ -158,7 +160,7 @@ def api_detalhes_atendimento(id):
     try:
         a = db.query(AtendimentoPS).get(id)
         if not a:
-            return jsonify({"error": "Atendimento não encontrado"}), 404
+            return jsonify({"error": "Atendimento nÃƒÆ’Ã‚Â£o encontrado"}), 404
         
         exames_lab = []
         if a.exames_lab_json:
@@ -176,7 +178,8 @@ def api_detalhes_atendimento(id):
         
         return jsonify({
             "id": a.id,
-            "paciente_iniciais": a.paciente_iniciais,
+            "paciente_nome": a.paciente_nome_lab or a.paciente_nome_imagem or a.paciente_iniciais,
+        "paciente_iniciais": a.paciente_iniciais,
             "entrada_ps": a.entrada_ps,
             "local": a.local,
             "medico": a.medico,
@@ -193,10 +196,10 @@ def api_detalhes_atendimento(id):
 @app.route("/api/indicadores/completo")
 def api_indicadores_completo():
     """
-    Endpoint para a página de indicadores.
-    Parâmetros:
-        data (YYYY-MM-DD) – opcional, padrão hoje
-        turno (todos, diurno, noturno) – opcional, padrão todos
+    Endpoint para a pÃƒÆ’Ã‚Â¡gina de indicadores.
+    ParÃƒÆ’Ã‚Â¢metros:
+        data (YYYY-MM-DD) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ opcional, padrÃƒÆ’Ã‚Â£o hoje
+        turno (todos, diurno, noturno) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ opcional, padrÃƒÆ’Ã‚Â£o todos
     """
     from sqlalchemy import func
 
@@ -209,7 +212,7 @@ def api_indicadores_completo():
             try:
                 data_ref = datetime.strptime(data_str, '%Y-%m-%d')
             except:
-                return jsonify({"error": "Formato de data inválido. Use YYYY-MM-DD"}), 400
+                return jsonify({"error": "Formato de data invÃƒÆ’Ã‚Â¡lido. Use YYYY-MM-DD"}), 400
         else:
             data_ref = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -231,7 +234,7 @@ def api_indicadores_completo():
             texto = f"{p.protocolo or ''} {p.medico or ''}".upper()
             if 'AVC' in texto:
                 return 'AVC'
-            if 'DOR TORACICA' in texto or 'DOR TORÁCICA' in texto:
+            if 'DOR TORACICA' in texto or 'DOR TORÃƒÆ’Ã‚ÂCICA' in texto:
                 return 'DOR_TORACICA'
             if 'SEPSE' in texto or 'SEPSI' in texto:
                 return 'SEPSE'
@@ -268,10 +271,10 @@ def api_indicadores_completo():
                 except:
                     pass
 
-        # ---- Convênios atendidos ----
+        # ---- ConvÃƒÆ’Ã‚Âªnios atendidos ----
         convenios = {}
         for p in todos_pacientes_dia:
-            conv = p.convenio or "Não informado"
+            conv = p.convenio or "NÃƒÆ’Ã‚Â£o informado"
             convenios[conv] = convenios.get(conv, 0) + 1
 
         # ---- Boxes mais utilizados ----
@@ -282,16 +285,16 @@ def api_indicadores_completo():
         top_boxes = sorted(boxes.items(), key=lambda x: x[1], reverse=True)[:5]
 
         # --------------------------------------------------------------
-        # 3. Médicos que mais atenderam (top 5)
+        # 3. MÃƒÆ’Ã‚Â©dicos que mais atenderam (top 5)
         # --------------------------------------------------------------
         medicos_atendimentos = {}
         for p in todos_pacientes_dia:
-            medico = p.medico or "Não informado"
+            medico = p.medico or "NÃƒÆ’Ã‚Â£o informado"
             medicos_atendimentos[medico] = medicos_atendimentos.get(medico, 0) + 1
         top_medicos = sorted(medicos_atendimentos.items(), key=lambda x: x[1], reverse=True)[:5]
 
         # --------------------------------------------------------------
-        # 4. Tempo médio de permanência (apenas finalizados, por turno)
+        # 4. Tempo mÃƒÆ’Ã‚Â©dio de permanÃƒÆ’Ã‚Âªncia (apenas finalizados, por turno)
         # --------------------------------------------------------------
         finalizados_dia = db.query(AtendimentoPS).filter(
             AtendimentoPS.ativo == False,
@@ -347,7 +350,7 @@ def api_indicadores_completo():
     finally:
         db.close()
 
-# ===================== INICIALIZAÇÃO DO BANCO E SCHEDULER =====================
+# ===================== INICIALIZAÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã†â€™O DO BANCO E SCHEDULER =====================
 init_db()
 
 # ===================== PONTO DE ENTRADA =====================

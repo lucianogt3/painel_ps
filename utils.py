@@ -64,7 +64,7 @@ def inferir_datetime_entrada_ps(hora_entrada: str):
 def detectar_protocolo(texto: str) -> str:
     t = normalizar(texto)
 
-    if "DOR TORACICA" in t or "DOR TORÁCICA" in t:
+    if "DOR TORACICA" in t or "DOR TORÃCICA" in t:
         return "DOR_TORACICA"
 
     if "AVC" in t:
